@@ -22,9 +22,17 @@ from torchcodec._core import get_ffmpeg_library_versions
 def needs_cuda(test_item):
     return pytest.mark.needs_cuda(test_item)
 
+# Decorator for skipping MUSA tests when MUSA isn't available. The tests are
+# effectively marked to be skipped in pytest_collection_modifyitems() of
+# conftest.py
+def needs_musa(test_item):
+    return pytest.mark.needs_musa(test_item)
 
-def cpu_and_cuda():
-    return ("cpu", pytest.param("cuda", marks=pytest.mark.needs_cuda))
+
+def cpu_and_cuda(): # include cpu, cuda, musa
+    return ("cpu",
+            pytest.param("cuda", marks=pytest.mark.needs_cuda),
+            pytest.param("musa", marks=pytest.mark.needs_musa))
 
 
 def get_ffmpeg_major_version():
@@ -46,6 +54,9 @@ def assert_frames_equal(*args, **kwargs):
                 )
             else:
                 torch.testing.assert_close(*args, **kwargs, atol=atol, rtol=0)
+        elif args[0].device.type == "musa":
+            atol = 2
+            torch.testing.assert_close(*args, **kwargs, atol=atol, rtol=0)
         else:
             torch.testing.assert_close(*args, **kwargs, atol=0, rtol=0)
     else:

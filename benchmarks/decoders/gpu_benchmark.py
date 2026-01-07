@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import torch
+import torch_musa
 
 import torch.utils.benchmark as benchmark
 
@@ -28,6 +29,8 @@ def decode_full_video(video_path, decode_device_string, resize_device_string):
     decoder = torchcodec._core.create_from_file(video_path)
     num_threads = None
     if "cuda" in decode_device_string:
+        num_threads = 1
+    if "musa" in decode_device_string:
         num_threads = 1
     width = None
     height = None
@@ -78,6 +81,8 @@ def decode_videos_using_threads(
         actual_decode_device = decode_device_string
         if "cuda" in decode_device_string and use_multiple_gpus:
             actual_decode_device = f"cuda:{i % torch.cuda.device_count()}"
+        if "musa" in decode_device_string and use_multiple_gpus:
+            actual_decode_device = f"musa:{i % torch.musa.device_count()}"
         executor.submit(
             decode_full_video, video_path, actual_decode_device, resize_device_string
         )
@@ -88,13 +93,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--devices",
-        default="cuda:0,cpu",
+        default="musa:0,cpu",
         type=str,
         help="Comma-separated devices to test decoding on.",
     )
     parser.add_argument(
         "--resize_devices",
-        default="cuda:0,cpu,native,none",
+        default="musa:0,cpu,native,none",
         type=str,
         help="Comma-separated devices to test preroc (resize) on. Use 'none' to specify no resize.",
     )
@@ -154,10 +159,18 @@ def main():
             if "cuda" in decode_label:
                 # Shorten "cuda:0" to "cuda"
                 decode_label = "cuda"
+            if "musa" in decode_label:
+                # Shorten "musa:0" to "musa"
+                decode_label = "musa"
             resize_label = resize_device_string
             if "cuda" in resize_device_string:
                 # Shorten "cuda:0" to "cuda"
                 resize_label = "cuda"
+            if "musa" in resize_device_string:
+                # Shorten "musa:0" to "musa"
+                resize_label = "musa"
+                if decode_label != "musa":
+                    continue
             print("decode_device", decode_device_string)
             print("resize_device", resize_device_string)
             if args.num_threads > 1:

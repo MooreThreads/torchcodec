@@ -11,6 +11,7 @@ import shutil
 from pathlib import Path
 
 import torch
+import torch_musa
 
 from benchmark_decoders_library import (
     BatchParameters,
@@ -67,7 +68,12 @@ def main() -> None:
         decoder_dict["torchcodec[cuda,approx]"] = TorchCodecPublic(
             device="cuda", seek_mode="approximate"
         )
-    decoder_dict["torchvision[video_reader]"] = TorchVision("video_reader")
+    if torch.musa.is_available():
+        decoder_dict["torchcodec[musa]"] = TorchCodecPublic(device="musa")
+        decoder_dict["torchcodec[musa,approx]"] = TorchCodecPublic(
+            device="musa", seek_mode="approximate"
+        )
+    #decoder_dict["torchvision[video_reader]"] = TorchVision("video_reader")
     decoder_dict["torchaudio"] = TorchAudioDecoder()
 
     # These are the number of uniform seeks we do in the seek+decode benchmark.
@@ -85,7 +91,7 @@ def main() -> None:
             batch_parameters=BatchParameters(batch_size=50, num_threads=10),
             resize_height=256,
             resize_width=256,
-            resize_device="cuda" if torch.cuda.is_available() else "cpu",
+            resize_device="musa" if torch.musa.is_available() else "cpu",
         ),
     )
     data_for_writing = {
@@ -98,6 +104,11 @@ def main() -> None:
             "cuda": (
                 torch.cuda.get_device_properties(0).name
                 if torch.cuda.is_available()
+                else "not available"
+            ),
+            "musa": (
+                torch.musa.get_device_properties(0).name
+                if torch.musa.is_available()
                 else "not available"
             ),
         },
