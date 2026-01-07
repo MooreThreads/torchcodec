@@ -10,6 +10,9 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers", "needs_cuda: mark for tests that rely on a CUDA device"
     )
+    config.addinivalue_line(
+        "markers", "needs_musa: mark for tests that rely on a MUSA device"
+    )
 
 
 def pytest_collection_modifyitems(items):
@@ -28,6 +31,7 @@ def pytest_collection_modifyitems(items):
         # 'needs_cuda' mark, and the ones with device == 'cpu' won't have the
         # mark.
         needs_cuda = item.get_closest_marker("needs_cuda") is not None
+        needs_musa = item.get_closest_marker("needs_musa") is not None
 
         if (
             needs_cuda
@@ -41,6 +45,22 @@ def pytest_collection_modifyitems(items):
             # supposed to run the CUDA tests, so if CUDA isn't available on
             # those for whatever reason, we need to know.
             item.add_marker(pytest.mark.skip(reason="CUDA not available."))
+
+        if needs_musa:
+            # Try to import torch_musa to check if MUSA is available
+            try:
+                import torch_musa
+                musa_available = torch_musa.is_available()
+            except ImportError:
+                musa_available = False
+
+            if (
+                not musa_available
+                and os.environ.get("FAIL_WITHOUT_MUSA") is None
+            ):
+                # We skip MUSA tests on non-MUSA machines, but only if the
+                # FAIL_WITHOUT_MUSA env var wasn't set.
+                item.add_marker(pytest.mark.skip(reason="MUSA not available."))
 
         out_items.append(item)
 

@@ -44,6 +44,7 @@ cd torchcodec
 
 pip install -e ".[dev]" --no-build-isolation -vv
 # Or, for cuda support: ENABLE_CUDA=1 pip install -e ".[dev]" --no-build-isolation -vv
+# Or, for musa support: ENABLE_MUSA=1 pip install -e ".[dev]" --no-build-isolation -vv
 ```
 
 ### Running unit tests

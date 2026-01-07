@@ -11,6 +11,7 @@ import platform
 from pathlib import Path
 
 import torch
+import torch_musa
 
 from benchmark_decoders_library import (
     decoder_registry,
@@ -82,7 +83,7 @@ def main() -> None:
         type=str,
         default=(
             "decord,decord_batch,"
-            "torchvision,"
+            #"torchvision,"
             "torchaudio,"
             "torchcodec_core,torchcodec_core:num_threads=1,torchcodec_core_batch,torchcodec_core_nonbatch,"
             "torchcodec_public"
@@ -156,6 +157,11 @@ def main() -> None:
                 "cuda": (
                     torch.cuda.get_device_properties(0).name
                     if torch.cuda.is_available()
+                    else "not available"
+                ),
+                "musa": (
+                    torch.musa.get_device_properties(0).name
+                    if torch.musa.is_available()
                     else "not available"
                 ),
             },

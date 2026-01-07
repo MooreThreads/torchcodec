@@ -6,6 +6,44 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(PYBIND11_FINDPYTHON ON)
 find_package(pybind11 REQUIRED)
 find_package(Torch REQUIRED)
+message(STATUS "TORCH_INSTALL_PREFIX: " ${TORCH_INSTALL_PREFIX})
+message(STATUS "TORCH_LIBRARIES: ${TORCH_LIBRARIES}")
+
+if(ENABLE_MUSA)
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-unused-parameter -Wno-unused-variable -Wno-unused-function")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-parameter -Wno-unused-variable -Wno-unused-function")
+    message(STATUS "CMAKE_C_FLAGS: " ${CMAKE_C_FLAGS})
+    message(STATUS "CMAKE_CXX_FLAGS: " ${CMAKE_CXX_FLAGS})
+
+    find_package(TorchMusa REQUIRED)
+    message(STATUS "TorchMusa_INSTALL_PREFIX: " ${TorchMusa_INSTALL_PREFIX})
+    #message(STATUS "TorchMusa_INCLUDE_DIRS: " ${TorchMusa_INCLUDE_DIRS})
+    foreach(dir IN LISTS TorchMusa_INCLUDE_DIRS)
+      message(STATUS "torch_musa inc dir: " ${dir})
+    endforeach()
+    #message(STATUS "TorchMusa_LIBRARIES: " ${TorchMusa_LIBRARIES})
+    foreach(lib IN LISTS TorchMusa_LIBRARIES)
+      message(STATUS "torch_musa lib: " ${lib})
+    endforeach()
+    message(STATUS "MUSA_VERSION: " ${MUSA_VERSION})
+    message(STATUS "MUSA_INCLUDE_DIRS: " ${MUSA_INCLUDE_DIRS})
+    message(STATUS "MUSA_LIBRARIES: " ${MUSA_LIBRARIES})
+    message(STATUS "MUSA_muppc_LIBRARY: " ${MUSA_muppc_LIBRARY})
+    message(STATUS "MUSA_muppicc_LIBRARY: " ${MUSA_muppicc_LIBRARY})
+
+    execute_process(
+      COMMAND /usr/local/musa/bin/musa_version_query
+      COMMAND grep -i mupp -A 8
+      COMMAND grep version
+      COMMAND sed "s/.*\"\\([^\"]*\\)\".*/\\1/"
+      OUTPUT_VARIABLE MUPP_VERSION
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    message(STATUS "MUPP version: ${MUPP_VERSION}")
+    message(STATUS "mupp disable muppiNV12ToRGB_709CSC_8u_P2C3R")
+    add_definitions(-DDISABLE_MUPP_709CSC)
+endif()
+
 find_package(Python3 ${PYTHON_VERSION} EXACT COMPONENTS Development)
 
 if(DEFINED TORCHCODEC_DISABLE_COMPILE_WARNING_AS_ERROR AND TORCHCODEC_DISABLE_COMPILE_WARNING_AS_ERROR)
@@ -30,6 +68,19 @@ function(make_torchcodec_sublibrary
         "${TORCH_INSTALL_PREFIX}/include"
         ${Python3_INCLUDE_DIRS}
     )
+
+    if(ENABLE_MUSA)
+        message(STATUS "library_name: ${library_name}")
+        target_compile_options(${library_name} PUBLIC -Wno-unused-variable)
+        target_include_directories(${library_name}
+            PRIVATE
+            "${TorchMusa_INCLUDE_DIRS}"
+            "${MUSA_INCLUDE_DIRS}"
+        )
+      foreach(lib IN LISTS library_dependencies)
+          message(STATUS "dep lib: ${lib}")
+      endforeach()
+    endif()
 
     # Avoid adding the "lib" prefix which we already add explicitly.
     set_target_properties(${library_name} PROPERTIES PREFIX "")
@@ -78,6 +129,10 @@ function(make_torchcodec_libraries
 	    list(APPEND core_sources CudaDeviceInterface.cpp)
     endif()
 
+    if(ENABLE_MUSA)
+	    list(APPEND core_sources MusaDeviceInterface.cpp)
+    endif()
+
     set(core_library_dependencies
         ${ffmpeg_target}
         ${TORCH_LIBRARIES}
@@ -87,6 +142,16 @@ function(make_torchcodec_libraries
         list(APPEND core_library_dependencies
             ${CUDA_nppi_LIBRARY}
             ${CUDA_nppicc_LIBRARY}
+        )
+    endif()
+
+    if(ENABLE_MUSA)
+        list(APPEND core_library_dependencies
+            ${MUSA_muppc_LIBRARY}
+            ${MUSA_muppicc_LIBRARY}
+            ${MUSA_LIBRARIES}
+            ${TorchMusa_LIBRARIES}
+            ${TORCH_PYTHON_LIB}
         )
     endif()
 
