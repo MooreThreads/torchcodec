@@ -1,4 +1,4 @@
-# torchcode_musa
+# torchcodec_musa
 
 摩尔线程致力于构建完善好用的国产GPU应用生态，自主研发了MUSA架构及软件平台。torchcodec项目针对音视频编解码提供快速，高效，便捷的实现，支持CPU及NVIDIA GPU的CUDA加速能力。为了方便摩尔线程GPU用户使用torchcodec，我们发起torchcodec-musa开源项目，为torchcodec提供MUSA加速，让用户可释放摩尔线程GPU的澎湃算力。
 
